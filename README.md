@@ -68,7 +68,7 @@ STATEFUL_CHUNKING_UPLOAD_CACHE_STORE=
 # STATEFUL_CHUNKING_UPLOAD_DRIVER is accepted as a legacy alias for CACHE_STORE (read as a fallback when CACHE_STORE is empty)
 
 # Routes & Endpoint Configuration
-STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=true
+STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=true               # set to false when you mount the routes with StatefulChunking::routes()
 STATEFUL_CHUNKING_UPLOAD_ROUTE_PREFIX=api/chunks
 
 # File & Session Limits
@@ -164,6 +164,30 @@ When `STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED` is true, the package automaticall
 | `POST` | `/api/chunks/complete` | Triggers stream reassembly, integrity hash validation, and session cleanup | `20 req / min` |
 | `DELETE` | `/api/chunks/cancel/{sessionId}` | Cancels an active session and purges state and temporary chunks | `20 req / min` |
 
+### Mounting the endpoints in your own route group
+
+`StatefulChunking::routes()` registers the same five endpoints inside the route group you
+call it from, inheriting that group's prefix, middleware and name prefix. Use it to put
+the upload behind an admin panel, a token-authenticated API, or several surfaces at once:
+
+```php
+use Juanoecr\StatefulChunkingUpload\Facades\StatefulChunking;
+
+Route::middleware(['web', 'auth'])->prefix('admin/media')->name('media.chunks.')->group(function () {
+    StatefulChunking::routes(['rate_limiting' => true]);
+});
+```
+
+> **Turn the auto-registered routes off when you do this.** `routes()` adds a surface; it
+> does not remove the default one. Unless you set `STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=false`,
+> `/api/chunks/*` stays published with `routes.middleware` (`['api']` by default, which
+> authenticates nobody) next to your protected copy, and it shares session state, the
+> staging area and `upload_token`s with it.
+
+`rate_limiting => true` attaches the package's per-operation limiters to the mounted
+routes. The service provider registers those limiters whether or not the auto-registered
+routes are enabled, so the option works with `STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=false`.
+
 ---
 
 ## Authentication & Authorization
@@ -237,7 +261,8 @@ In accordance with **OWASP API Security (API4:2023 - Unrestricted Resource Consu
 - **Identity Resolution**: Limits are partitioned by the same identity the ownership check uses — `user:<id>` from `$request->user()->getAuthIdentifier()` when your guard authenticated the caller, falling back to `ip:<address>` for guests. Users sharing a corporate NAT or proxy therefore do not throttle each other, **provided your middleware authenticates them**: with no guard in front of the routes there is no user to key on, and every caller behind that address shares one bucket.
 - **Differentiated Quotas**: While uploading chunks allows high throughput (`120 req/min`, up to 2 chunks/sec), session creation (`10 req/min`) and byte reassembly (`20 req/min`) are strictly capped to prevent disk inode exhaustion and CPU/worker starvation during stream operations.
 - **HTTP 429 Handling**: If a client exceeds the threshold, Laravel returns a standard `HTTP 429 Too Many Requests` status with a `Retry-After` header.
-- **Disabling for Tests**: Set `STATEFUL_CHUNKING_UPLOAD_RATE_LIMIT_ENABLED=false` in your `.env.testing` or `phpunit.xml` to bypass throttling during integration tests.
+- **Disabling for Tests**: Set `STATEFUL_CHUNKING_UPLOAD_RATE_LIMIT_ENABLED=false` in your `.env.testing` or `phpunit.xml` to bypass throttling during integration tests. The switch covers the auto-registered routes and the ones you mount with `rate_limiting => true`.
+- **`0` does not mean unlimited**: a per-operation limit of `0` still lets one request per minute through and answers `429` to the rest. To lift the limits, use the switch above.
 
 For in-depth threat modeling and distributed cluster/multi-server cache configurations, consult the [Rate Limiting & DoS Prevention Guide](docs/security/rate_limiting_and_dos_prevention.md).
 
