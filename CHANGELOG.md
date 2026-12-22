@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-22
+
+### Security
+
+- This release cannot be installed next to a `symfony/http-foundation` affected by CVE-2026-149603, where a crafted multipart request makes Symfony build an uploaded file that points to any file on the server. The first allowed versions are 6.4.53, 7.4.27, 8.1.15 and 8.2.2. Laravel 10 to 13 are still supported. `1.0.0` does not carry this rule, so with a `^1.0` constraint and an affected Symfony held back Composer can keep or pick `1.0.0` without an error: run `composer update juanoecr/stateful-chunking-upload symfony/http-foundation -W` and check that both moved.
+
 ## [1.0.0] - 2026-09-10
 
 First published release. Resumable chunked uploads for Laravel, built as a staging area
@@ -65,5 +71,6 @@ pre-release hardening rounds live in the repository's commit history and in the 
 - **Nothing internal is echoed to clients.** The response envelope is an explicit allowlist: owner identifiers and server paths are omitted, unexpected exceptions render sanitised, and the staged token is stripped from audit context before logging.
 - Every access-control failure raises a domain exception that renders the correct status and audits itself, so a denied request is always visible to the operator.
 
-[Unreleased]: https://github.com/JuanGuerreroDev/stateful-chunking-upload/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/JuanGuerreroDev/stateful-chunking-upload/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/JuanGuerreroDev/stateful-chunking-upload/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/JuanGuerreroDev/stateful-chunking-upload/releases/tag/v1.0.0
