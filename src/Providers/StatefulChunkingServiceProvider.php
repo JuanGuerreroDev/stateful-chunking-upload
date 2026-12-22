@@ -68,8 +68,12 @@ final class StatefulChunkingServiceProvider extends ServiceProvider
             ]);
         }
 
+        // Limiters are registered even with auto-registration off. A consumer mounting the
+        // routes through StatefulChunking::routes() has to set routes.enabled=false to drop
+        // the public /api/chunks copy, and their throttle must not depend on keeping it.
+        $this->configureRateLimiting();
+
         if (config('stateful-chunking-upload.routes.enabled', true)) {
-            $this->configureRateLimiting();
             $this->loadRoutesFrom(__DIR__.'/../../routes/api.php');
         }
     }
@@ -79,44 +83,29 @@ final class StatefulChunkingServiceProvider extends ServiceProvider
      */
     protected function configureRateLimiting(): void
     {
-        if (! config('stateful-chunking-upload.rate_limits.enabled', true)) {
-            return;
-        }
-
         // Resolved from the container per request, not captured at boot, so a consumer
         // that rebinds ResolvesCallerIdentity changes the rate-limit buckets too — not
         // only session ownership. One answer to "who is calling?", for both readers.
         $resolveKey = static fn (Request $request): string => app(ResolvesCallerIdentity::class)->resolve($request);
 
-        $getConfigLimit = function (string $key, int $default): int {
+        $getConfigLimit = static function (string $key, int $default): int {
             $val = config("stateful-chunking-upload.rate_limits.{$key}", $default);
 
             return is_numeric($val) ? (int) $val : $default;
         };
 
-        RateLimiter::for('stateful-chunking-upload.initiate', function (Request $request) use ($resolveKey, $getConfigLimit) {
-            return Limit::perMinute($getConfigLimit('initiate', 10))
-                ->by($resolveKey($request));
-        });
+        // rate_limits.enabled=false lifts the limits; it does not remove the limiters.
+        // Routes mounted with `rate_limiting => true` always carry the throttle middleware,
+        // and a throttle naming an unregistered limiter fails with a 500.
+        $defaults = ['initiate' => 10, 'upload' => 120, 'status' => 60, 'complete' => 20, 'cancel' => 20];
 
-        RateLimiter::for('stateful-chunking-upload.upload', function (Request $request) use ($resolveKey, $getConfigLimit) {
-            return Limit::perMinute($getConfigLimit('upload', 120))
-                ->by($resolveKey($request));
-        });
-
-        RateLimiter::for('stateful-chunking-upload.status', function (Request $request) use ($resolveKey, $getConfigLimit) {
-            return Limit::perMinute($getConfigLimit('status', 60))
-                ->by($resolveKey($request));
-        });
-
-        RateLimiter::for('stateful-chunking-upload.complete', function (Request $request) use ($resolveKey, $getConfigLimit) {
-            return Limit::perMinute($getConfigLimit('complete', 20))
-                ->by($resolveKey($request));
-        });
-
-        RateLimiter::for('stateful-chunking-upload.cancel', function (Request $request) use ($resolveKey, $getConfigLimit) {
-            return Limit::perMinute($getConfigLimit('cancel', 20))
-                ->by($resolveKey($request));
-        });
+        foreach ($defaults as $operation => $default) {
+            RateLimiter::for(
+                "stateful-chunking-upload.{$operation}",
+                static fn (Request $request): Limit => config('stateful-chunking-upload.rate_limits.enabled', true)
+                    ? Limit::perMinute($getConfigLimit($operation, $default))->by($resolveKey($request))
+                    : Limit::none()
+            );
+        }
     }
 }

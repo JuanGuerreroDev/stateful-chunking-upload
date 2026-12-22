@@ -19,6 +19,12 @@ use Juanoecr\StatefulChunkingUpload\Modules\Chunking\Infrastructure\Http\Control
  *         \Juanoecr\StatefulChunkingUpload\Facades\StatefulChunking::routes();
  *     });
  *
+ * Llamar a este helper NO apaga el auto-registro. Hay que desactivarlo aparte con
+ * STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=false (routes.enabled). Si no, la copia de
+ * routes/api.php sigue publicada bajo routes.prefix (api/chunks) con routes.middleware
+ * (['api'], que no autentica), en paralelo a la copia protegida del grupo, y comparte con
+ * ella el estado, el staging y los upload_token.
+ *
  * @param  array{rate_limiting?: bool}  $options
  */
 final class ChunkUploadRoutes
@@ -27,7 +33,8 @@ final class ChunkUploadRoutes
 
     /**
      * @param  array{rate_limiting?: bool}  $options  rate_limiting=true aplica los throttle
-     *                                                del paquete por operación (requiere que los limitadores estén registrados).
+     *                                                del paquete por operación. El service provider registra los limitadores
+     *                                                aunque routes.enabled sea false.
      */
     public static function register(array $options = []): void
     {

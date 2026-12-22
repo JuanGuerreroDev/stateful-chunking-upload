@@ -9,12 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `StatefulChunking::routes()` registers the five endpoints inside the route group you call it from, inheriting its prefix, middleware and name prefix. It does not turn off the auto-registered `/api/chunks` routes: set `STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=false` if you do not want both. The `rate_limiting => true` option depends on the package limiters, which are only registered while the auto-registered routes are enabled.
+- `StatefulChunking::routes()` registers the five endpoints inside the route group you call it from, inheriting its prefix, middleware and name prefix. It does not turn off the auto-registered `/api/chunks` routes: set `STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=false` if you do not want both. With `rate_limiting => true` the package limiters apply to the mounted routes.
 - `chunk_size_bytes` in the `initiate`, `upload` and `status` responses, and in the `422` of `initiate`, so a client can read the chunk size from the server instead of hardcoding it. A session keeps the size it was initiated with.
 
 ### Changed
 
 - Validation failures on `initiate` are always returned as JSON with status `422`, without going through the exception handler of the application. `message` now carries only the first error, without the "(and N more errors)" suffix Laravel adds. `errors` keeps its shape.
+
+### Fixed
+
+- The named rate limiters of the package are registered even when `STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=false`. Before, they existed only alongside the auto-registered routes, so using them on your own routes threw `MissingRateLimiterException` unless the public `/api/chunks` routes stayed on. `STATEFUL_CHUNKING_UPLOAD_RATE_LIMIT_ENABLED=false` lifts the limits on those routes too.
 
 ## [1.0.1] - 2026-12-22
 

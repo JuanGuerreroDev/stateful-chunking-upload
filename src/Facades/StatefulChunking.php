@@ -27,6 +27,10 @@ final class StatefulChunking extends Facade
      * prefijo, middleware y nombre. Permite exponer la herramienta en cualquier superficie
      * (admin web, api con token, o varias a la vez) sin redefinir cada endpoint.
      *
+     * No desactiva el auto-registro. Pon STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=false o
+     * seguirá publicada la copia de /api/chunks con el middleware ['api'], que no
+     * autentica, además de la que montes aquí.
+     *
      * @param  array{rate_limiting?: bool}  $options
      */
     public static function routes(array $options = []): void
