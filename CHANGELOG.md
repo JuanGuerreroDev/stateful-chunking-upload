@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `StatefulChunking::routes()` registers the five endpoints inside the route group you call it from, inheriting its prefix, middleware and name prefix. It does not turn off the auto-registered `/api/chunks` routes: set `STATEFUL_CHUNKING_UPLOAD_ROUTES_ENABLED=false` if you do not want both. The `rate_limiting => true` option depends on the package limiters, which are only registered while the auto-registered routes are enabled.
+- `chunk_size_bytes` in the `initiate`, `upload` and `status` responses, and in the `422` of `initiate`, so a client can read the chunk size from the server instead of hardcoding it. A session keeps the size it was initiated with.
+
+### Changed
+
+- Validation failures on `initiate` are always returned as JSON with status `422`, without going through the exception handler of the application. `message` now carries only the first error, without the "(and N more errors)" suffix Laravel adds. `errors` keeps its shape.
+
+## [1.0.1] - 2026-12-22
+
 ### Security
 
 - This release cannot be installed next to a `symfony/http-foundation` affected by CVE-2026-149603, where a crafted multipart request makes Symfony build an uploaded file that points to any file on the server. The first allowed versions are 6.4.53, 7.4.27, 8.1.15 and 8.2.2. Laravel 10 to 13 are still supported. `1.0.0` does not carry this rule, so with a `^1.0` constraint and an affected Symfony held back Composer can keep or pick `1.0.0` without an error: run `composer update juanoecr/stateful-chunking-upload symfony/http-foundation -W` and check that both moved.
@@ -69,5 +80,6 @@ pre-release hardening rounds live in the repository's commit history and in the 
 - **Nothing internal is echoed to clients.** The response envelope is an explicit allowlist: owner identifiers and server paths are omitted, unexpected exceptions render sanitised, and the staged token is stripped from audit context before logging.
 - Every access-control failure raises a domain exception that renders the correct status and audits itself, so a denied request is always visible to the operator.
 
-[Unreleased]: https://github.com/JuanGuerreroDev/stateful-chunking-upload/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/JuanGuerreroDev/stateful-chunking-upload/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/JuanGuerreroDev/stateful-chunking-upload/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/JuanGuerreroDev/stateful-chunking-upload/releases/tag/v1.0.0
