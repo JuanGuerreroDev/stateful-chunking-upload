@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- This release cannot be installed next to a `symfony/http-foundation` affected by CVE-2026-149603, where a crafted multipart request makes Symfony build an uploaded file that points to any file on the server. The first allowed versions are 6.4.53, 7.4.27, 8.1.15 and 8.2.2. Laravel 10 to 13 are still supported. `1.0.0` does not carry this rule, so with a `^1.0` constraint and an affected Symfony held back Composer can keep or pick `1.0.0` without an error: run `composer update juanoecr/stateful-chunking-upload symfony/http-foundation -W` and check that both moved.
+
 ## [1.0.0] - 2026-09-10
 
 First published release. Resumable chunked uploads for Laravel, built as a staging area
